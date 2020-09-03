@@ -21,3 +21,59 @@ In scenario two, which is depicted below:
 The computation performed with a very small interval size will result in a large amount of aggregate results each carrying statistics for the few datapoints contained in that tiny interval:
 ![](https://github.com/exense/rtm/blob/master/docs/images/usecase2-result.JPG)
 It is worth noting that some (many?) of these aggregate results will be empty, in which case the service will not return a corresponding value for such an interval.
+
+# Pipeline
+
+In order to reflect and efficiently compute both scenarios, the implementation of the aggregation pipeline potentially applies two (nested) levels of parallelization. The first level allows parallel computation of multiple intervals, while the second level arbitrarily splits (partitions) each interval into smaller once and later merges them back into a single aggregate result:
+![](https://github.com/exense/rtm/blob/master/docs/images/partitioning-result.JPG)
+
+The second level of parallelization (the one which partitions) turned out to be the most important and effective one, as the average user query profile tends to lean more toward scenario 1 (the "stat summary" use case) than scenario 2 (high granularity). Therefore, the thread pool of interval parallelization (level 1) has now be forcefully set to 1, while users can choose to increase threading of level two if they want to speed up query computation.
+
+_Note: In the future, the parallelization level could be chosen and adapted dynamically by the system itself. The grid's token reservation should make implementing this a lot easier (using adaptive token usage heuristics)._
+
+These two levels of parallelization in the pipeline are represented by the following chunks of code in versions of RTM < 3.0
+
+* Level 1 -- RequestHandler.java:
+
+```java
+		PullTaskBuilder tb = new PartitionedPullQueryBuilder(sel, prop, subPartitioning, subPoolSize, timeoutSecs);
+		PullPipelineBuilder ppb = new SimplePipelineBuilder(
+				effective.getBegin(), effective.getEnd(),
+				optimalSize, rh, tb);
+
+		// It's only useful to // at this level if we're looking to produce highly granular results,
+		// which should almost never be the case
+		PullPipeline pp = new PullPipeline(ppb, /*poolSize*/ 1, timeoutSecs, BlockingMode.BLOCKING);
+
+		PipelineExecutionHelper.executeAndsetListeners(pp, stream);
+```
+
+* Level 2 -- PartitionedPullQueryTask.java
+
+```java
+		PullTaskBuilder tb = new PullQueryBuilder(super.sel, super.accumulator, prop);
+
+  		PullPipelineBuilder ppb = new SimplePipelineBuilder(
+				bucket.getLowerBound(),
+				bucket.getUpperBound(),
+				super.subsize, super.resultHandler, tb);
+
+		PullPipeline pp = new PullPipeline(ppb, poolSize, super.timeoutSecs, BlockingMode.BLOCKING);
+
+		pp.execute();
+```
+
+As per RTM 3.0, the first level of parallelization has currently been discarded and only level 2 is implemented within the class PartitionedPullQueryTask.java:
+
+```java
+		RangeTaskBuilder tb = new RemoteQueryTaskBuilder(super.sel, super.prop);
+
+		RunableBuilder ppb = new PullRunableBuilder(
+				bucket.getLowerBound(),
+				bucket.getUpperBound(),
+				super.subsize, super.resultHandler, tb);
+
+		PullPipelineExecutor pp = new PullPipelineExecutor(ppb, poolSize, super.timeoutSecs, BlockingMode.BLOCKING);
+
+		pp.execute();
+```
