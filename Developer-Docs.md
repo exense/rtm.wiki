@@ -82,6 +82,8 @@ As per RTM 3.0, the first level of parallelization has currently been discarded 
 
 Since the computation of exact percentile values or the visualization of the exact statistical distribution imply the ordering of the entire dataset's values (which obviously could not fit in memory and could not be done quickly), RTM provides instead an approximation of this distribution and uses a couple of parameters to adjust the precision vs memory tradeoff.
 
+![](https://github.com/exense/rtm/blob/master/docs/images/histograms.JPG)
+
 For a given interval, values are assigned to arbitrary ranges (called CountSumBucket's) which may describe the full value range in the interval. If gaps or "holes" are present in the datapoint cloud, then that gap will not be accounted for with a dedicated bucket. Buckets are allocated on a first-served basis. The merging of subinterval partitions relies on a "closest neighbor" search in order to combine CountSumBucket in a way that preserves as much precision as possible.
 
 That being said, precision loss will occur particularly when the amplitude of the value range increases, the only way to mitigate this is by increasing the size of the array of CountSumBucket (called "nbPairs") and/or reducing the approximation size (meaning, the size of each individual bucket, called "approxMs"). Increasing nbPairs will result in higher memory consumption.
