@@ -22,7 +22,7 @@ The computation performed with a very small interval size will result in a large
 ![](https://github.com/exense/rtm/blob/master/docs/images/usecase2-result.JPG)
 It is worth noting that some (many?) of these aggregate results will be empty, in which case the service will not return a corresponding value for such an interval.
 
-# Pipeline
+# Parallelization in pipeline
 
 In order to reflect and efficiently compute both scenarios, the implementation of the aggregation pipeline potentially applies two (nested) levels of parallelization. The first level allows parallel computation of multiple intervals, while the second level arbitrarily splits (partitions) each interval into smaller once and later merges them back into a single aggregate result:
 ![](https://github.com/exense/rtm/blob/master/docs/images/partitioning-result.JPG)
