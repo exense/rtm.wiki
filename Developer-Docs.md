@@ -84,6 +84,10 @@ Somewhat similar to the concept of map-reduce, RTM computes metrics in two stage
 
 In the second stage, Metrics are post processed based on the results which have been gathered by Accumulators in the first stage.
 
+The following image provides an example for the accumulation and metric subscription in a single interval where the goal is to compute the mean (or "average") of the datapoints' values:
+
+![](https://github.com/exense/rtm/blob/master/docs/images/metrics.JPG)
+
 ## Accumulators
 
 Accumulators are responsible for harvesting low-footprint data on the fly while the measurements are scanned. Custom WorkObject's are initialized each time the analysis of a new interval or subpartition begins, and accumulators are thus also responsible for describing the merge mechanics that satisfy their own constraints. See the Accumulator interface for more details.
@@ -107,3 +111,11 @@ For a given interval, values are assigned to arbitrary ranges (called CountSumBu
 That being said, precision loss will occur particularly when the amplitude of the value range increases, the only way to mitigate this is by increasing the size of the array of CountSumBucket (called "nbPairs") and/or reducing the approximation size (meaning, the size of each individual bucket, called "approxMs"). Increasing nbPairs will result in higher memory consumption.
 
 _Note: the current algorithm relies on the synchronized keywords as well as Long's for counts and sums. This was designed while Shared Accumulators were implemented but should not be necessary anymore since each worker thread works in isolation on separate objects. The return of shared memory could prove to be a meaningful optimization. Regardless, getting rid of synchronization (in favor of Atomic references and/or the CompareAndSwap) as well as adding support for BigIntegers both seem like natural improvements to make in the near future._
+
+# 3.0 Architecture
+
+The 3.0 architecture is designed to scale each aspect of the computation separately and based on its own needs in terms of hardware resources. The partitionner is the layer in which streams are stored in memory and where merges happen, meaning that it might be memory bound in most environments and use cases. The worker takes care essentially of deserializing the short-lived measurement objects and computing accumulation code, it is thus CPU-bound. The frontend should not do any heavy lifting, it can be used to serve a webapp but primarily takes care of tracking grid state (works as a central token reservation server). It also proxies and distributes requests among partitionner, providing a single entry point and URL for end users or thirs applications to access the aggregation cluster.
+
+The roles of each layer and an example of a 1-4-8 setup are provided on the following diagram:
+
+![](https://github.com/exense/rtm/blob/master/docs/images/architecture.JPG)
