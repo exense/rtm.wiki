@@ -78,7 +78,25 @@ As per RTM 3.0, the first level of parallelization has currently been discarded 
 		pp.execute();
 ```
 
-# Histograms
+# Metrics
+
+Somewhat similar to the concept of map-reduce, RTM computes metrics in two stages. In the first stage, which corresponds to the moment where datapoints are deserialized, scanned and exposed for computation, Accumulators are automatically invoked and are thus allowed to perform an arbitrary task on a per-datapoint basis. 
+
+In the second stage, Metrics are post processed based on the results which have been gathered by Accumulators in the first stage.
+
+## Accumulators
+
+Accumulators are responsible for harvesting low-footprint data on the fly while the measurements are scanned. Custom WorkObject's are initialized each time the analysis of a new interval or subpartition begins, and accumulators are thus also responsible for describing the merge mechanics that satisfy their own constraints. See the Accumulator interface for more details.
+
+Note: the code of accumulator needs to be critically efficient in terms of complexity and resource consumption, as they are the hottest code path in the entire aggregation process.
+
+## Subscribed Metrics
+
+Subscribed metrics are responsible for turning the raw accumulated data into statistics which are deemed interesting to the end-user. Each metric can subscribe to the data provided by any number of accumulators, combine this data and then compute and publish a value.
+
+_Note: Currently both accumulators and metrics, although extensible and configurable, are implemented in the form of static classes. A logical next step would be to provide an interpreter (such as a Javascript ScriptEngine), which would allow end-users to perform arbitrary accumulation as well as metrics computation dynamically, by providing short-lived functions, or referring to existing functions, as part of their query._
+
+## Histograms
 
 Since the computation of exact percentile values or the visualization of the exact statistical distribution imply the ordering of the entire dataset's values (which obviously could not fit in memory and could not be done quickly), RTM provides instead an approximation of this distribution and uses a couple of parameters to adjust the precision vs memory tradeoff.
 
