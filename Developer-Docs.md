@@ -5,7 +5,7 @@ RTM provides services for the aggregation of datapoints (internally called "meas
 Once measurements are inserted into the mongodb collection, they can be queried for aggregation. This documentation page will rely on the following dataset for a visual representation of the transformations occuring in the aggregation service:
 ![](https://github.com/exense/rtm/blob/master/docs/images/sample-dataset.JPG)
 
-## Dataset Aggregation
+# Aggregation
 
 The design of the aggregation pipeline prioritizes two use cases which tend to drive two extreme types of behavior in RTM:
 - the "stat summary" scenario, which provides statistic on a single, very inclusive aggregation interval containing a very large amount of measurements (aka datapoints), i.e potentially the entire collection's content.
